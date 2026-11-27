@@ -1,6 +1,14 @@
 daemonset:
   enabled: true
 
+# The Elasticsearch password comes from the Secret the Elasticsearch chart creates.
+extraEnvs:
+  - name: ELASTICSEARCH_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: elasticsearch-master-credentials
+        key: password
+
 resources:
   requests:
     cpu: "100m"
@@ -33,7 +41,8 @@ filebeatConfig:
       hosts: ["https://elasticsearch-master:9200"]
       protocol: "https"
       username: "elastic"
-      password: "UMfQaoCwNA6aPwXM"
+      password: "${ELASTICSEARCH_PASSWORD}"
+      # Demo only: the cluster uses a self-signed certificate. Mount the CA and use "certificate" outside a lab.
       ssl.verification_mode: "none"
 
     setup.kibana:

@@ -1,0 +1,10 @@
+node_modules/
+.env
+*.env
+kubeconfig*
+*.kubeconfig
+# real secrets are created in the cluster, never committed (see docs/secrets.md)
+*-secret.yaml
+*-secrets.yaml
+secrets/
+rendered/

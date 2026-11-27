@@ -1,11 +1,11 @@
 grafana:
+  # GF_SMTP_USER and GF_SMTP_PASSWORD come from this Secret (see docs/secrets.md); it is not stored in git.
+  envFromSecret: grafana-smtp
   env:
     GF_SMTP_ENABLED: "true"
     GF_SMTP_HOST: "smtp.gmail.com:587"
-    GF_SMTP_USER: "mskshafi07@gmail.com"
-    GF_SMTP_PASSWORD: "wqpj hqvt qnpc xgvv"
-    GF_SMTP_FROM_ADDRESS: "mskshafi07@gmail.com"
-    GF_SMTP_FROM_NAME: "PROD-Grafana"
+    GF_SMTP_FROM_ADDRESS: "grafana@example.com"
+    GF_SMTP_FROM_NAME: "Grafana"
     GF_SMTP_SKIP_VERIFY: "false"
     GF_SMTP_EHLO_IDENTITY: ""
     GF_SMTP_STARTTLS_POLICY: ""
