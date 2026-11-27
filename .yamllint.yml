@@ -1,0 +1,18 @@
+extends: relaxed
+
+ignore: |
+  node_modules/
+  charts/*/templates/
+  **/package-lock.json
+
+rules:
+  line-length: disable
+  document-start: disable
+  truthy:
+    check-keys: false
+  comments-indentation: disable
+  indentation:
+    spaces: consistent
+    indent-sequences: consistent
+  empty-lines:
+    max: 2

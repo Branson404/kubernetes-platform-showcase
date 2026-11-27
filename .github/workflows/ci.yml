@@ -1,0 +1,65 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  KUBECONFORM_VERSION: v0.6.7
+
+jobs:
+  yaml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install yamllint
+        run: pip install yamllint==1.35.1
+      - name: Lint YAML
+        run: yamllint -c .yamllint.yml .
+      - name: Check the dashboard is valid JSON
+        run: python3 -m json.tool prometheus-grafana/dashboards/sample-app.json > /dev/null
+
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ShellCheck
+        run: shellcheck scripts/*.sh
+
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Install kubeconform
+        run: |
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar -xz kubeconform
+          sudo install kubeconform /usr/local/bin/kubeconform
+      - name: helm lint
+        run: |
+          helm lint charts/bluegreen-demo
+          helm lint charts/bluegreen-demo --set activeColor=green
+      - name: Reject an invalid colour
+        run: |
+          if helm template t charts/bluegreen-demo --set activeColor=purple > /dev/null 2>&1; then
+            echo "an invalid activeColor was accepted" >&2
+            exit 1
+          fi
+      - name: Validate the rendered chart for both colours
+        run: |
+          for colour in blue green; do
+            helm template demo charts/bluegreen-demo --set activeColor="$colour" --set ingress.enabled=true \
+              | kubeconform -strict -summary
+          done
+      - name: Validate the plain manifests
+        run: |
+          kubeconform -strict -ignore-missing-schemas -summary \
+            prometheus-grafana/app/kubernetes-manifest \
+            prometheus-grafana/app/alert/alerts.yml \
+            bluegreen/argo-rollouts/bluegreen-service.yaml \
+            bluegreen/argo-rollouts/bluegreen-preview-service.yaml \
+            bluegreen/argo-rollouts/bluegreen-rollout.yaml
