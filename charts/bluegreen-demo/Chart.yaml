@@ -1,0 +1,6 @@
+apiVersion: v2
+name: bluegreen-demo
+description: Blue-green deployment with two Deployments and one Service whose selector is switched
+type: application
+version: 0.1.0
+appVersion: "1.0"

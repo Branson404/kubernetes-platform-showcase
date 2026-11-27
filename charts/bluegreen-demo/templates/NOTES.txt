@@ -1,0 +1,6 @@
+Live colour:    {{ include "bluegreen-demo.activeColor" . }}   (Service {{ include "bluegreen-demo.name" . }})
+Preview colour: {{ include "bluegreen-demo.previewColor" . }}   (Service {{ include "bluegreen-demo.name" . }}-preview)
+
+Open the live app:     kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "bluegreen-demo.name" . }} 8080:{{ .Values.service.port }}
+Open the preview app:  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "bluegreen-demo.name" . }}-preview 8081:{{ .Values.service.port }}
+Switch colour:         make switch COLOR={{ include "bluegreen-demo.previewColor" . }}

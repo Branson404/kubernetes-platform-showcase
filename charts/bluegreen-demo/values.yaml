@@ -1,0 +1,32 @@
+# Which colour receives live traffic. Switch with `make switch COLOR=green`
+# or `helm upgrade --reuse-values --set activeColor=green`.
+activeColor: blue
+
+replicaCount: 2
+
+image:
+  repository: argoproj/rollouts-demo
+  pullPolicy: IfNotPresent
+
+# Image tag that runs in each colour. Roll a new version out by changing the
+# idle colour's tag, checking it on the preview Service, then switching.
+versions:
+  blue: blue
+  green: green
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: nginx
+  host: ""
+
+resources:
+  requests:
+    cpu: 5m
+    memory: 32Mi
+  limits:
+    cpu: 100m
+    memory: 64Mi
