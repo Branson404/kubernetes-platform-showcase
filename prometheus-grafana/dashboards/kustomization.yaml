@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+# The Grafana sidecar in kube-prometheus-stack loads every ConfigMap with this label.
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: "1"
+configMapGenerator:
+  - name: sample-app-dashboard
+    files:
+      - sample-app.json
