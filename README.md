@@ -1,78 +1,84 @@
-# DevOps Tools Repository
+# Kubernetes platform showcase
 
-## Overview
+A small local Kubernetes platform that shows four things working together: **blue-green releases**, **metrics and alerting** (Prometheus, Alertmanager, Grafana), **centralised logging** (Elasticsearch, Filebeat, Kibana) and **CI checks** for the manifests. Everything runs on a laptop with `kind`.
 
-This repository serves as a collection of configurations, scripts, and examples for implementing various DevOps practices, primarily focused on Kubernetes-based environments. It includes setups for logging with the ELK stack (Elasticsearch, Logstash/Filebeat, Kibana), monitoring with Prometheus and Grafana, and a sample application for demonstrating metrics exposure. The repository is structured into thematic directories for easy navigation.
+```mermaid
+flowchart TB
+  subgraph cluster[kind cluster: platform]
+    subgraph demo[namespace demo]
+      live[Service bluegreen-demo<br/>selects color=blue] --> blue[Deployment blue]
+      prev[Service bluegreen-demo-preview<br/>selects color=green] --> green[Deployment green]
+    end
+    subgraph dev[namespace dev]
+      a[service-a] --> b[service-b]
+    end
+    subgraph monitoring[namespace monitoring]
+      prom[Prometheus] --> graf[Grafana]
+      prom --> alert[Alertmanager]
+    end
+    subgraph elk[namespace elk]
+      fb[Filebeat DaemonSet] --> es[(Elasticsearch)] --> kib[Kibana]
+    end
+    a -. /metrics .-> prom
+    demo -. container logs .-> fb
+    dev -. container logs .-> fb
+  end
+  dev_machine([make up / deploy / switch]) --> cluster
+  ci[GitHub Actions: yamllint, shellcheck,<br/>helm lint, kubeconform] -. checks .-> dev_machine
+```
 
-The primary languages used are JavaScript (for the sample app), Shell (for scripts), and Dockerfile (for containerization). 
+## What is in here
 
-Note: Some directories (e.g., `bluegreen` and `minikube`) are placeholders and currently contain no files. They are intended for future expansions on blue-green deployments and local Minikube setups.
+| Path | What it is |
+| --- | --- |
+| `charts/bluegreen-demo` | Helm chart: two Deployments (blue, green), a live Service and a preview Service. Switching colour changes one Service selector. |
+| `bluegreen/argo-rollouts` | The same idea with Argo Rollouts (`strategy.blueGreen`). Needs the Argo Rollouts controller. |
+| `prometheus-grafana/` | kube-prometheus-stack values, alert rules, an Alertmanager e-mail route, a ServiceMonitor, a Grafana dashboard and two sample Node.js services that expose `/metrics`. |
+| `elk/` | Helm values for Elasticsearch, Kibana and Filebeat. |
+| `cluster/`, `scripts/`, `Makefile` | The local cluster and the commands that drive it. |
+| `.github/workflows/ci.yml` | YAML lint, ShellCheck, `helm lint`, `kubeconform`. |
+| `docs/` | How blue-green works here (`blue-green.md`) and where secrets live (`secrets.md`). |
 
-## Directory Structure
+## Try it
 
-- **`bluegreen/`**  
-  Placeholder for blue-green deployment configurations and scripts. Currently empty.
+You need `docker`, `kind`, `kubectl` and `helm`.
 
-- **`elk/`**  
-  Contains Helm values files for deploying the ELK stack on Kubernetes. These files customize the installation of Elasticsearch, Filebeat, and Kibana, including S3 credentials for backups.  
-  - `es-values-firstcopy.yaml`: Initial Helm values for Elasticsearch setup.  
-  - `es-values-finalcopy.yaml`: Refined or final Helm values for Elasticsearch.  
-  - `filebeat-values.yaml`: Helm values for Filebeat (log shipping).  
-  - `kibana-values.yaml`: Helm values for Kibana (visualization dashboard).  
-  - `elasticsearch-s3-credentials.yaml`: Secret credentials for Elasticsearch S3 repository integration.
+```sh
+make up                  # two-node kind cluster
+make deploy              # blue-green demo, blue is live
+make open                # live app on :8080, preview app on :8081
+make switch COLOR=green  # waits for green, then moves traffic; switch back to roll back
+make smoke               # both colours available, selector and endpoints correct
+```
 
-- **`minikube/`**  
-  Placeholder for Minikube-related configurations (local Kubernetes cluster). Currently empty.
+Metrics and logs are separate steps because they are heavier (the logging stack alone asks for several GB of memory):
 
-- **`prometheus-grafana/`**  
-  Configurations for setting up Prometheus and Grafana for monitoring Kubernetes clusters.  
-  - `custom-kube-prometheus-stack.yaml`: Custom Helm values for the kube-prometheus-stack chart, which installs Prometheus, Grafana, and related components.  
-  - `app/`  
-    A sample JavaScript application designed to expose Prometheus-compatible metrics at a specific endpoint. This can be used to demonstrate monitoring in a Kubernetes environment. (Details on files within `app/` include source code, dependencies, and build instructions via Dockerfile.)
+```sh
+make app                 # build the sample services and load them into kind
+make monitoring          # kube-prometheus-stack (create the grafana-smtp Secret first, docs/secrets.md)
+make dashboards          # Grafana dashboard for the sample app
+make logging             # Elasticsearch, Kibana, Filebeat
+make down                # delete the cluster
+```
 
-## Prerequisites
+## Design notes
 
-- Kubernetes cluster (e.g., Minikube for local development or a managed service like EKS/GKE).  
-- Helm 3+ installed for deploying charts.  
-- kubectl for interacting with the cluster.  
-- Docker for building the sample app (if applicable).
+- **Blue-green by selector.** Both colours always run, so the switch and the rollback are one field changing on one Service and take effect at once. The cost is double the pods during a release, and a new version has to work with the data the old one wrote. The chart rejects any colour other than `blue` or `green`. See `docs/blue-green.md`.
+- **No credentials in git.** Passwords come from Kubernetes Secrets; the two Secret manifests are `*.example` templates. See `docs/secrets.md`.
+- **Alerts.** `prometheus-grafana/app/alert` has a high-CPU and a pod-restart rule and an Alertmanager e-mail route (set your own address and the `mail-pass` Secret).
 
-## Installation and Usage
+## Status, stated plainly
 
-### ELK Stack Setup
-1. Install the Elasticsearch Helm chart using the provided values:
-   ```
-     helm repo add elastic https://helm.elastic.co
-     helm install elasticsearch elastic/elasticsearch -f elk/es-values-finalcopy.yaml
-   ```
-2. Apply S3 credentials:
-   ```
-      kubectl apply -f elk/elasticsearch-s3-credentials.yaml
-   ```
-4. Install Filebeat and Kibana similarly using their respective values files.
+This is a demo and learning platform, not a production setup.
 
-### Prometheus and Grafana Setup
+| Check | State |
+| --- | --- |
+| YAML files parse, dashboard JSON is valid, shell scripts pass `bash -n`, `make -n` resolves the targets | run |
+| Chart rendering, `helm lint`, `kubeconform`, ShellCheck, yamllint | not run locally: they run in CI |
+| `make up`, `deploy`, `switch`, `monitoring`, `logging` on a real cluster | not run yet |
 
-1. Add the Prometheus community Helm repo:
+Known limits: Elasticsearch runs as a single node with TLS verification switched off for Filebeat and Kibana (self-signed certificate), so it is for a lab only. The sample services' `LoadBalancer` Services stay pending on kind, use port-forward. Chart versions of the third-party Helm charts are not pinned yet.
 
-   ```
-    helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-    helm repo update
-   ```
-   
-2. Install the kube-prometheus-stack:
-   ```
-    helm install prometheus prometheus-community/kube-prometheus-stack -f prometheus-grafana/custom-kube-prometheus-stack.yaml
-   ```
+## Credits
 
-3. Deploy the sample app in `prometheus-grafana/app/` to your cluster to test metrics scraping.
-
-### Sample App Deployment
-
-- Navigate to `prometheus-grafana/app/`.  
-- Build the Docker image (using the Dockerfile if present).  
-- Deploy to Kubernetes and configure Prometheus to scrape metrics from the app's endpoint.
-
-For detailed steps, refer to official documentation for each tool:  
-- [ELK Stack Helm Charts](https://github.com/elastic/helm-charts)  
-- [Kube-Prometheus-Stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack)
+The blue-green demo images are `argoproj/rollouts-demo` from the Argo Project. The two sample Node.js services started from a public Prometheus demo; the Dockerfiles, manifests, alerts and dashboard here were adapted for this repository.
