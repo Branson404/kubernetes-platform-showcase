@@ -9,15 +9,15 @@ permissions:
   contents: read
 
 env:
-  KUBECONFORM_VERSION: v0.6.7
+  KUBECONFORM_VERSION: v0.8.0
 
 jobs:
   yaml:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install yamllint
-        run: pip install yamllint==1.35.1
+        run: pip install yamllint==1.38.0
       - name: Lint YAML
         run: yamllint -c .yamllint.yml .
       - name: Check the dashboard is valid JSON
@@ -26,15 +26,15 @@ jobs:
   shell:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: ShellCheck
         run: shellcheck scripts/*.sh
 
   chart:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
       - name: Install kubeconform
         run: |
           curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar -xz kubeconform
@@ -54,6 +54,11 @@ jobs:
           for colour in blue green; do
             helm template demo charts/bluegreen-demo --set activeColor="$colour" --set ingress.enabled=true \
               | kubeconform -strict -summary
+          done
+      - name: The kustomizations build
+        run: |
+          for dir in prometheus-grafana/dashboards prometheus-grafana/app/alert prometheus-grafana/app/kubernetes-manifest; do
+            kubectl kustomize "$dir" > /dev/null
           done
       - name: Validate the plain manifests
         run: |
