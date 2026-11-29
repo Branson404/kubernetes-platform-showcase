@@ -1,40 +1,14 @@
-grafana:
-  # GF_SMTP_USER and GF_SMTP_PASSWORD come from this Secret (see docs/secrets.md); it is not stored in git.
-  envFromSecret: grafana-smtp
-  env:
-    GF_SMTP_ENABLED: "true"
-    GF_SMTP_HOST: "smtp.gmail.com:587"
-    GF_SMTP_FROM_ADDRESS: "grafana@example.com"
-    GF_SMTP_FROM_NAME: "Grafana"
-    GF_SMTP_SKIP_VERIFY: "false"
-    GF_SMTP_EHLO_IDENTITY: ""
-    GF_SMTP_STARTTLS_POLICY: ""
-
-  grafana.ini:
-    smtp:
-      enabled: true
-      host: ${GF_SMTP_HOST}
-      user: ${GF_SMTP_USER}
-      password: ${GF_SMTP_PASSWORD}
-      cert_file:
-      key_file:
-      from_address: ${GF_SMTP_FROM_ADDRESS}
-      from_name: ${GF_SMTP_FROM_NAME}
-      skip_verify: ${GF_SMTP_SKIP_VERIFY}
-      ehlo_identity: ${GF_SMTP_EHLO_IDENTITY}
-      startTLS_policy: ${GF_SMTP_STARTTLS_POLICY}
-
+# kube-prometheus-stack values for the demo. Grafana e-mail is optional, see grafana-smtp-values.yaml.
 alertmanager:
   alertmanagerSpec:
-    # ✅ Select Alertmanager config via matching labels
+    # Select Alertmanager config via matching labels
     alertmanagerConfigSelector:
       matchLabels:
         release: monitoring
 
-    # ✅ Enable high availability
+    # Enable high availability
     replicas: 2
 
-    # ✅ Disable namespace matchers for flexibility
+    # Disable namespace matchers for flexibility
     alertmanagerConfigMatcherStrategy:
       type: None
-
