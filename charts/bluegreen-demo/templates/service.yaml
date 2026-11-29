@@ -1,4 +1,4 @@
-# Live traffic: the selector names the active colour. Switching colour changes only this selector.
+# Live traffic: the selector names the active colour. Switching colour changes this selector (and the preview Service's).
 apiVersion: v1
 kind: Service
 metadata:

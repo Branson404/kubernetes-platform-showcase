@@ -1,5 +1,7 @@
 # Kubernetes platform showcase
 
+[![ci](https://github.com/Branson404/kubernetes-platform-showcase/actions/workflows/ci.yml/badge.svg)](https://github.com/Branson404/kubernetes-platform-showcase/actions/workflows/ci.yml)
+
 A small local Kubernetes platform that shows four things working together: **blue-green releases**, **metrics and alerting** (Prometheus, Alertmanager, Grafana), **centralised logging** (Elasticsearch, Filebeat, Kibana) and **CI checks** for the manifests. Everything runs on a laptop with `kind`.
 
 ```mermaid
@@ -48,18 +50,23 @@ make up                  # two-node kind cluster
 make deploy              # blue-green demo, blue is live
 make open                # live app on :8080, preview app on :8081
 make switch COLOR=green  # waits for green, then moves traffic; switch back to roll back
-make smoke               # both colours available, selector and endpoints correct
+make smoke               # both colours ready, live and preview on opposite colours, endpoints present
 ```
+
+`make open` uses `kubectl port-forward`, which stays on the pod it started with: stop it and run `make open` again after a switch to see the new colour. Everything uses one cluster name (`CLUSTER=platform` by default) for kind, kubectl and helm, so the current kubectl context does not matter; use `make up CLUSTER=demo` for another name.
 
 Metrics and logs are separate steps because they are heavier (the logging stack alone asks for several GB of memory):
 
 ```sh
 make app                 # build the sample services and load them into kind
-make monitoring          # kube-prometheus-stack (create the grafana-smtp Secret first, docs/secrets.md)
+make monitoring          # kube-prometheus-stack (add SMTP=1 for Grafana e-mail, needs a Secret, docs/secrets.md)
 make dashboards          # Grafana dashboard for the sample app
-make logging             # Elasticsearch, Kibana, Filebeat
+make alerts              # alert rules, ServiceMonitor, Alertmanager route (after monitoring and app; needs the mail-pass Secret)
+make logging             # Elasticsearch, Kibana, Filebeat (add S3=1 for the S3 snapshot repository, needs a Secret)
 make down                # delete the cluster
 ```
+
+`make alerts` is separate on purpose: it needs the Prometheus Operator CRDs from `make monitoring` and the sample services from `make app`, and an Alertmanager e-mail route you configure yourself (`prometheus-grafana/app/alert`). It is the same as `kubectl apply -k prometheus-grafana/app/alert`.
 
 ## Design notes
 
@@ -73,11 +80,13 @@ This is a demo and learning platform, not a production setup.
 
 | Check | State |
 | --- | --- |
-| YAML files parse, dashboard JSON is valid, shell scripts pass `bash -n`, `make -n` resolves the targets | run |
-| Chart rendering, `helm lint`, `kubeconform`, ShellCheck, yamllint | not run locally: they run in CI |
-| `make up`, `deploy`, `switch`, `monitoring`, `logging` on a real cluster | not run yet |
+| `helm lint` (both colours), `helm template`, an invalid colour is rejected, `kubeconform` on the rendered chart | run (Helm 4.3.2, kubeconform) |
+| The Elasticsearch, Kibana, Filebeat and kube-prometheus-stack charts render with the values here and pass `kubeconform` (CRDs skipped); Filebeat renders the password from the Secret | run, charts pinned |
+| The three kustomizations (`dashboards`, `app/alert`, `app/kubernetes-manifest`) build | run (kubectl 1.31) |
+| ShellCheck on `scripts/*.sh`, yamllint with `.yamllint.yml`, `bash -n`, dashboard JSON | run, no findings |
+| `make up`, `deploy`, `switch`, `smoke`, `monitoring`, `logging`, `alerts` against a real kind cluster | **not run yet** |
 
-Known limits: Elasticsearch runs as a single node with TLS verification switched off for Filebeat and Kibana (self-signed certificate), so it is for a lab only. The sample services' `LoadBalancer` Services stay pending on kind, use port-forward. Chart versions of the third-party Helm charts are not pinned yet.
+Known limits: Elasticsearch runs as a single node with TLS verification switched off for Filebeat and Kibana (self-signed certificate), so it is for a lab only. The sample services' `LoadBalancer` Services stay pending on kind, use port-forward. Third-party chart versions are pinned in the `Makefile` (Elastic charts 8.5.1, kube-prometheus-stack 94.2.1); the sample Node.js images are built locally by `make app`.
 
 ## Credits
 
