@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Check the blue-green release: both colours available, the live Service targets the expected
-# colour, and it has endpoints.   scripts/smoke.sh [expected-colour]
+# Check the blue-green release: both colours available, live and preview point at opposite colours
+# (the live one as expected), and both Services have endpoints.   scripts/smoke.sh [expected-live-colour]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=scripts/lib.sh
@@ -8,22 +8,28 @@ cd "$(dirname "$0")/.."
 need kubectl
 
 expected="${1:-}"
-live="$(kubectl -n "$NAMESPACE" get svc "$RELEASE" -o jsonpath='{.spec.selector.color}')"
-preview="$(kubectl -n "$NAMESPACE" get svc "$RELEASE-preview" -o jsonpath='{.spec.selector.color}')"
+live="$(k -n "$NAMESPACE" get svc "$RELEASE" -o jsonpath='{.spec.selector.color}')"
+preview="$(k -n "$NAMESPACE" get svc "$RELEASE-preview" -o jsonpath='{.spec.selector.color}')"
 echo "live=$live preview=$preview"
 
 if [ -n "$expected" ] && [ "$live" != "$expected" ]; then
   echo "FAIL: expected live colour $expected" >&2
   exit 1
 fi
-
-for colour in blue green; do
-  kubectl -n "$NAMESPACE" rollout status "deploy/$RELEASE-$colour" --timeout=60s
-done
-
-endpoints="$(kubectl -n "$NAMESPACE" get endpoints "$RELEASE" -o jsonpath='{.subsets[*].addresses[*].ip}')"
-if [ -z "$endpoints" ]; then
-  echo "FAIL: the live Service has no endpoints" >&2
+if [ "$live" = "$preview" ]; then
+  echo "FAIL: live and preview point at the same colour" >&2
   exit 1
 fi
-echo "OK: $(echo "$endpoints" | wc -w) endpoint(s) behind the live Service"
+
+for colour in blue green; do
+  k -n "$NAMESPACE" rollout status "deploy/$RELEASE-$colour" --timeout=60s
+done
+
+for svc in "$RELEASE" "$RELEASE-preview"; do
+  endpoints="$(k -n "$NAMESPACE" get endpoints "$svc" -o jsonpath='{.subsets[*].addresses[*].ip}')"
+  if [ -z "$endpoints" ]; then
+    echo "FAIL: the Service $svc has no endpoints" >&2
+    exit 1
+  fi
+  echo "OK: $(wc -w <<<"$endpoints") endpoint(s) behind $svc"
+done

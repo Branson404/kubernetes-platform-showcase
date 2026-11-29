@@ -18,17 +18,18 @@ case "$target" in
     ;;
 esac
 
-current="$(kubectl -n "$NAMESPACE" get svc "$RELEASE" -o jsonpath='{.spec.selector.color}')"
+current="$(k -n "$NAMESPACE" get svc "$RELEASE" -o jsonpath='{.spec.selector.color}')"
 if [ "$current" = "$target" ]; then
   echo "already serving $target, nothing to do"
   exit 0
 fi
 
 echo "checking that the $target Deployment is available before the switch"
-kubectl -n "$NAMESPACE" rollout status "deploy/$RELEASE-$target" --timeout=120s
+k -n "$NAMESPACE" rollout status "deploy/$RELEASE-$target" --timeout=120s
 
 echo "switching $current -> $target"
-helm upgrade "$RELEASE" charts/bluegreen-demo -n "$NAMESPACE" --reuse-values --set "activeColor=$target" --wait
+h upgrade "$RELEASE" charts/bluegreen-demo -n "$NAMESPACE" --reuse-values --set "activeColor=$target" --wait
 
-now="$(kubectl -n "$NAMESPACE" get svc "$RELEASE" -o jsonpath='{.spec.selector.color}')"
+now="$(k -n "$NAMESPACE" get svc "$RELEASE" -o jsonpath='{.spec.selector.color}')"
 echo "live colour is now: $now (roll back with: $0 $current)"
+echo "note: a running 'kubectl port-forward' stays on the old pod. Stop it and run 'make open' again to see the new colour."

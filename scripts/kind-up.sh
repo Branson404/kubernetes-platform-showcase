@@ -6,9 +6,10 @@ cd "$(dirname "$0")/.."
 . scripts/lib.sh
 need kind kubectl
 
-if kind get clusters | grep -qx "$CLUSTER"; then
+clusters="$(kind get clusters)"
+if grep -qx "$CLUSTER" <<<"$clusters"; then
   echo "cluster '$CLUSTER' already exists"
 else
-  kind create cluster --config cluster/kind-config.yaml
+  kind create cluster --name "$CLUSTER" --config cluster/kind-config.yaml
 fi
-kubectl cluster-info --context "kind-$CLUSTER"
+k cluster-info
