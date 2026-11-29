@@ -1,0 +1,7 @@
+# Optional: S3 snapshot repository for Elasticsearch. Used only when you run `make logging S3=1`.
+# Create the Secret yourself first (see docs/secrets.md); this file only mounts it into the keystore.
+esPlugins:
+  - repository-s3
+
+keystore:
+  - secretName: elasticsearch-s3-credentials

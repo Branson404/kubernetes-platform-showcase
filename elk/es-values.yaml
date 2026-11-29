@@ -1,7 +1,5 @@
 clusterHealthCheckParams: wait_for_status=yellow&timeout=1s
 esJavaOpts: -Xmx768m -Xms768m
-esPlugins:
-- repository-s3
 minimumMasterNodes: 1
 replicas: 1
 resources:
@@ -14,7 +12,3 @@ resources:
 xpack:
   ml:
     enabled: false
-
-# Add this section for S3 credentials
-keystore:
-  - secretName: elasticsearch-s3-credentials
